@@ -4,18 +4,32 @@
 import os
 from tracker_core import Model,ModelManager
 
+"""
+A text based interface with all the logic coming from tracker_core.py
+"""
+
+#Width which is used by banners, separators and headers
 WIDTH = 85
 
 def print_banner():
+    """
+    Prints the application title between two lines
+    """
     print("=" * WIDTH)
     print("ML EXPERIMENT TRACKER".center(WIDTH))
     print("=" * WIDTH)
 
 def print_header(title):
+    """
+    Prints a centred section title with a line of dashes around it
+    """
     print()
     print(f" {title} ".center(WIDTH, "-"))
 
 def print_menu():
+    """
+    Prints the main menu with all the options
+    """
     menu = """
   View
     1. Show runs
@@ -37,6 +51,10 @@ def print_menu():
     print(menu)
 
 def print_runs(pairs):
+    """
+    Prints runs as a table. It takes a list of (ID, run) pairs so it works for
+    all runs, sorted runs or filtered runs
+    """
     if not pairs:
         print("[!] No runs to show")
         return
@@ -46,7 +64,11 @@ def print_runs(pairs):
         print(f"{run_id:<4}{run.model_name:<14}{run.training_accuracy:<11.2f}{run.validation_accuracy:<11.2f}{run.training_loss:<11.4f}{run.validation_loss:<11.4f}{run.epochs:<8}{run.batch_size:<8}{run.learning_rate:<10g}")
     print(f"{len(pairs)} run(s)")
 
+#These input functions stop invalid input from crashing the program (NFR1)
 def ask_float(prompt):
+    """
+    Keeps asking until the input is a valid number and then returns it
+    """
     while True:
         text = input(prompt)
         try:
@@ -56,6 +78,9 @@ def ask_float(prompt):
             print("[!] Please enter a valid number")
 
 def ask_int(prompt):
+    """
+    Keeps asking until the input is a whole number and then returns it
+    """
     while True:
         text = input(prompt)
         try:
@@ -65,6 +90,9 @@ def ask_int(prompt):
             print("[!] Please enter a whole number")
 
 def ask_text(prompt):
+    """
+    Keeps asking until the input is not empty and then returns it
+    """
     while True:
         text = input(prompt).strip()
         if not text:
@@ -72,7 +100,11 @@ def ask_text(prompt):
         else:
             return text
 
+#This is shared by add and update to avoid duplicate code. It can raise ValueError from the validation
 def ask_run_details():
+    """
+    Asks for all eight fields and returns a new Model
+    """
     model_name = ask_text("Model Name: ")
     training_accuracy = ask_float("Training Accuracy: ")
     training_loss = ask_float("Training Loss: ")
@@ -84,6 +116,10 @@ def ask_run_details():
     return Model(model_name,training_accuracy,training_loss,validation_accuracy,validation_loss,epochs,batch_size,learning_rate)
 
 def add_run(manager):
+    """
+    Adds a new run to the manager. Returns True if a run was added, which is
+    used for the unsaved changes flag
+    """
     print_header("Add a Run")
     try:
         run = ask_run_details()
@@ -95,6 +131,9 @@ def add_run(manager):
         return False
 
 def ask_yes_no(prompt):
+    """
+    Keeps asking until the input is y or n and then returns True or False
+    """
     while True:
         text = input(prompt).strip().lower()
         if text == "y":
@@ -105,6 +144,10 @@ def ask_yes_no(prompt):
             print("[!] Please enter a valid option - Y for Yes, N for No")
 
 def delete_run(manager):
+    """
+    Deletes a run chosen by ID after confirmation. Returns True if a run was
+    deleted, which is used for the unsaved changes flag
+    """
     if not manager.get_models():
         print("[!] No runs to delete")
         return False
@@ -125,6 +168,10 @@ def delete_run(manager):
         return False
 
 def update_run(manager):
+    """
+    Replaces a run chosen by ID with new details. Returns True if a run was
+    updated, which is used for the unsaved changes flag
+    """
     if not manager.get_models():
         print("[!] No runs to update")
         return False
@@ -145,6 +192,9 @@ def update_run(manager):
         return False
 
 def sort_runs_menu(manager):
+    """
+    Sorts the runs by validation accuracy or validation loss and shows them
+    """
     if not manager.get_models():
         print("[!] No runs to sort")
         return
@@ -165,6 +215,9 @@ def sort_runs_menu(manager):
         print("[!] Please enter a valid choice number")
 
 def filter_runs_menu(manager):
+    """
+    Filters the runs by validation accuracy, validation loss or model name and shows them
+    """
     if not manager.get_models():
         print("[!] No runs to filter")
         return
@@ -201,6 +254,9 @@ def filter_runs_menu(manager):
         print("[!] Please enter a valid choice")
 
 def show_statistics_menu(manager):
+    """
+    Shows the mean, variance, standard deviation and best run of a chosen metric
+    """
     if not manager.get_models():
         print("[!] No runs exist to compute statistics")
         return
@@ -233,6 +289,9 @@ Best Run ID: {best_id} ({best_name})"""
     print(stats)
 
 def show_recommendations_menu(manager):
+    """
+    Shows the issues and suggestions for a run chosen by ID
+    """
     if not manager.get_models():
         print("[!] No runs exist to form recommendations")
         return
@@ -251,6 +310,10 @@ def show_recommendations_menu(manager):
         print(f"[!] No run with ID {run_id} exists")
 
 def save_runs_menu(manager):
+    """
+    Saves the runs to a JSON or CSV file. Returns True if the runs were saved,
+    which is used for the unsaved changes flag
+    """
     if not manager.get_models():
         print("[!] No runs to save")
         return False
@@ -278,11 +341,16 @@ def save_runs_menu(manager):
         return False
 
 def load_runs_menu(manager):
+    """
+    Loads runs from a JSON or CSV file. Returns True if the runs were loaded,
+    which is used for the unsaved changes flag
+    """
     print_header("Load Runs")
     message = """Choose the loading format:
 1. JSON
 2. CSV
 """
+    #It warns first because loading replaces the current runs
     if manager.get_models():
        choice = ask_yes_no("Loading will replace your current runs. Continue? (y/n): ")
        if not choice:
@@ -309,14 +377,20 @@ def load_runs_menu(manager):
 
 
 def main():
+    """
+    Runs the main menu loop until the user quits
+    """
     manager = ModelManager()
+    #This tracks the changes made since the last save (NFR3)
     unsaved_changes = False
     while True:
+        #This clears the screen (cls on Windows, clear elsewhere)
         os.system("cls" if os.name == "nt" else "clear")
         print_banner()
         print_menu()
         user_input = input("Choose an option: ").strip()
         if user_input == "0":
+            #This offers to save the runs before exiting
             if unsaved_changes and ask_yes_no("You have unsaved changes. Save before quitting? (y/n): "):
                 save_runs_menu(manager)
             print("Good Bye. Have a nice day")

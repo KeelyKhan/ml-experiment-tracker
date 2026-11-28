@@ -1,11 +1,18 @@
 # GenAI acknowledgement: I acknowledge the use of Claude AI (Anthropic, https://claude.ai)
 # to review drafts of my work and provide feedback. All code was written by me.
 
+"""
+A Tkinter graphical interface with all the logic coming from tracker_core.py
+"""
+
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from tracker_core import Model, ModelManager
 
 class TrackerApp:
+    """
+    The main window which holds the ModelManager and every widget
+    """
     def __init__(self, root):
         self.root = root
         self.root.title("ML Experiment Tracker")
@@ -13,14 +20,21 @@ class TrackerApp:
         self.manager = ModelManager()
         self.unsaved_changes = False
         self.build_layout()
+        #This intercepts the close button of the window to check for unsaved changes (NFR3)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
     def build_layout(self):
+        """
+        Builds the button panel, the runs table, the sort and filter controls,
+        the output panel and the status bar
+        """
+        #This lets the table grow when the window is resized
         self.root.columnconfigure(1, weight=1)
         self.root.rowconfigure(0, weight=1)
 
         left = ttk.Frame(self.root)
         left.grid(row=0, column=0, sticky="ns", padx=10, pady=(30, 0))
+        #This maps each button label to its method
         commands = {"Add": self.open_run_form, "Edit": self.edit_selected, "Delete": self.delete_selected,
                     "Save": self.save_runs, "Load": self.load_runs, "Statistics": self.show_statistics,
                     "Recommendations": self.show_recommendations}
@@ -52,6 +66,7 @@ class TrackerApp:
         ttk.Button(controls, text="Filter", command=self.filter_table).pack(side="left", padx=2)
         ttk.Button(controls, text="Show all", command=self.show_all).pack(side="left", padx=(15, 5))
 
+        #This splits the table and the output panel with a draggable divider
         paned = ttk.PanedWindow(runs_frame, orient="vertical")
         paned.pack(fill="both", expand=True)
 
@@ -80,6 +95,9 @@ class TrackerApp:
         self.refresh_table(list(self.manager.get_models().items()))
 
     def open_run_form(self, run_id=None):
+        """
+        Opens the form for adding a run (run_id=None) or editing a run (an ID)
+        """
         window = tk.Toplevel(self.root)
         window.title("Add a Run" if run_id is None else "Edit Run")
 
@@ -113,6 +131,7 @@ class TrackerApp:
                 run = Model(model_name, training_accuracy, training_loss, validation_accuracy,
                             validation_loss, epochs, batch_size, learning_rate)
             except ValueError as e:
+                #On invalid input it shows an error and keeps the form open
                 messagebox.showerror("Invalid input", f"Could not save this run: {e}", parent=window)
                 return
             if run_id is None:
@@ -129,15 +148,22 @@ class TrackerApp:
         ttk.Button(window, text="Save", command=save).grid(row=len(labels), column=0, columnspan=2, pady=10)
 
     def edit_selected(self):
+        """
+        Opens the form to edit the run selected in the table
+        """
         selected = self.tree.selection()
         if not selected:
             messagebox.showerror("No selection", "Please select a run to edit.")
             return
         values = self.tree.item(selected[0], "values")
+        #Treeview returns the values as strings
         run_id = int(values[0])
         self.open_run_form(run_id)
 
     def delete_selected(self):
+        """
+        Deletes the run selected in the table after confirmation
+        """
         selected = self.tree.selection()
         if not selected:
             messagebox.showerror("No selection", "Please select a run to delete.")
@@ -152,6 +178,9 @@ class TrackerApp:
         self.status.config(text=f"Run {run_id} deleted")
 
     def save_runs(self):
+        """
+        Saves the runs to a JSON or CSV file chosen in a file dialog
+        """
         if not self.manager.get_models():
             messagebox.showerror("No runs", "There are no runs to save.")
             return False
@@ -159,6 +188,7 @@ class TrackerApp:
         if not path:
             return False
         try:
+            #The format is chosen from the file extension
             if path.endswith(".csv"):
                 self.manager.save_csv(path)
             else:
@@ -168,13 +198,18 @@ class TrackerApp:
             return False
         self.unsaved_changes = False
         self.status.config(text=f"Saved {len(self.manager.get_models())} runs")
+        #It returns True on success, which is used by on_close
         return True
 
     def on_close(self):
+        """
+        Asks Yes, No or Cancel when there are unsaved changes
+        """
         if not self.unsaved_changes:
             self.root.destroy()
             return
         answer = messagebox.askyesnocancel("Unsaved changes", "Save before closing?")
+        #It closes only if the save succeeded or the user chose not to save
         if answer is True:
             if self.save_runs():
                 self.root.destroy()
@@ -182,6 +217,9 @@ class TrackerApp:
             self.root.destroy()
 
     def load_runs(self):
+        """
+        Loads runs from a JSON or CSV file chosen in a file dialog
+        """
         if self.manager.get_models():
             if not messagebox.askyesno("Load runs", "Loading will replace your current runs. Continue?"):
                 return
@@ -189,6 +227,7 @@ class TrackerApp:
         if not path:
             return
         try:
+            #The format is chosen from the file extension
             if path.endswith(".csv"):
                 self.manager.load_csv(path)
             else:
@@ -204,6 +243,9 @@ class TrackerApp:
         self.status.config(text=f"Loaded {len(self.manager.get_models())} runs")
 
     def sort_table(self):
+        """
+        Sorts the table by the metric chosen in the sort box
+        """
         metrics = {"Validation accuracy": "validation_accuracy", "Validation loss": "validation_loss"}
         metric = metrics[self.sort_box.get()]
         try:
@@ -215,6 +257,9 @@ class TrackerApp:
         self.status.config(text=f"Sorted by {self.sort_box.get().lower()}")
 
     def filter_table(self):
+        """
+        Filters the table by the option and value chosen in the filter controls
+        """
         choice = self.filter_box.get()
         value = self.filter_entry.get()
         try:
@@ -231,10 +276,16 @@ class TrackerApp:
         self.status.config(text=f"Showing {len(pairs)} runs")
 
     def show_all(self):
+        """
+        Shows every run in the table, which clears any sort or filter
+        """
         self.refresh_table(list(self.manager.get_models().items()))
         self.status.config(text="Showing all runs")
 
     def show_statistics(self):
+        """
+        Shows the statistics of both validation metrics in the output panel
+        """
         if not self.manager.get_models():
             messagebox.showerror("No runs", "There are no runs to compute statistics on.")
             return
@@ -258,6 +309,9 @@ Best Run ID: {best_id} ({best_name})
         self.status.config(text="Statistics computed")
 
     def show_recommendations(self):
+        """
+        Shows the issues and suggestions for the run selected in the table
+        """
         selected = self.tree.selection()
         if not selected:
             messagebox.showerror("No selection", "Select a run first")
@@ -276,12 +330,19 @@ Best Run ID: {best_id} ({best_name})
         self.status.config(text=f"Recommendations shown for run {run_id}")
 
     def write_output(self, text):
+        """
+        Replaces the text in the output panel
+        """
+        #The panel is enabled briefly to write and then disabled again so it stays read-only
         self.output.config(state="normal")
         self.output.delete("1.0", "end")
         self.output.insert("end", text)
         self.output.config(state="disabled")
 
     def refresh_table(self, pairs):
+        """
+        Clears the table and fills it with a list of (ID, run) pairs
+        """
         for item in self.tree.get_children():
             self.tree.delete(item)
         for run_id, run in pairs:
@@ -298,6 +359,9 @@ Best Run ID: {best_id} ({best_name})
             ))
 
 def main():
+    """
+    Creates the window and starts the Tkinter event loop
+    """
     root = tk.Tk()
     app = TrackerApp(root)
     root.mainloop()

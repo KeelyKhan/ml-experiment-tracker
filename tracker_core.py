@@ -1,15 +1,24 @@
 # GenAI acknowledgement: I acknowledge the use of Claude AI (Anthropic, https://claude.ai)
 # to review drafts of my work and provide feedback. All code was written by me.
 
+"""
+This is the core logic of the application. Every function such as data model,
+storage,statistics, sorting and recommendations are written here. This is shared
+by both CLI and GUI
+"""
+
 import json
 import csv
 from dataclasses import dataclass, asdict, fields
 
+#This is used to convert CSV values to exact types
 FIELD_TYPES = {"model_name":str,"training_accuracy":float,"training_loss":float,"validation_accuracy":float,
                "validation_loss":float,"epochs":int,"batch_size":int,"learning_rate":float}
 
+#These are the metrics accepted by sorting and statistics
 SORTABLE_METRICS = ("validation_accuracy", "validation_loss")
 
+#Heuristics thresholds for the rules of recommendation rules. Also refere to table 3.2 in report
 MILD_GAP = 3
 SERIOUS_GAP = 5
 LOW_ACCURACY = 75
@@ -17,12 +26,14 @@ HIGH_LEARNING_RATE = 0.1
 LOW_LEARNING_RATE = 0.001
 MINIMUM_EPOCHS = 5
 
+#Suggestions to fix a run if run is overfitting
 OVERFITTING_SUGGESTION = """
  - Implement regularization techniques such as implementing dropout layer or weight decay
  - Data augmentation
  - Early stopping of model training
  - Trying  a simpler model
 """
+#Suggestions to fix a run if run is underfitting
 UNDERFITTING_SUGGESTION = """
 - Train the model for more epochs
 - Use a more advanced model
@@ -30,20 +41,26 @@ UNDERFITTING_SUGGESTION = """
 - Increase the learning rate
 """
 
+#Suggestions to fix a run if run has high learning rate
 HIGH_LR_SUGGESTION = """
 - Lower the learning rate for stable learning
 """
-
+#Suggestions to fix a run if a run has low learning rate
 LOW_LR_SUGGESTION = """
 - Increase the learning rate
 - Train for more epochs
 """
 
+#Suggestions to fix a run is trained on low number of epochs
 LOW_EPOCHS_SUGGESTION = """
 - Train for more epochs
 """
 
 def merge(left,right,key=lambda x: x,reverse=False):
+    """
+    This function sorts two list into one singular list by direction and key.
+    Signs such as <= and >= keeps the sort algorithm stable
+    """
     result = []
     i = 0
     j = 0
@@ -67,6 +84,10 @@ def merge(left,right,key=lambda x: x,reverse=False):
     return result
 
 def merge_sort(items,key=lambda x: x,reverse=False):
+    """
+    This function returns a new sorted list in O(n log n). A list of 0 or 1
+    already sorted
+    """
     if items == [] or len(items) <= 1:
         return items
     mid = len(items)//2
@@ -78,19 +99,33 @@ def merge_sort(items,key=lambda x: x,reverse=False):
     return result
 
 def mean(values):
+    """
+    Returns population mean
+    """
     if not values:
         raise ValueError("Mean cannot be computed on empty list")
     return sum(values)/len(values)
 
 def variance(values):
+    """
+    Returns population variance
+    """
     avg = mean(values)
     squared_diffs = [(value - avg) ** 2 for value in values]
     return mean(squared_diffs)
 
 def std_dev(values):
+    """
+    Returns population standard deviation
+    """
     return (variance(values))**0.5
 
 def get_recommendations(run):
+    """
+    This function checks each run against heuristics rules and list
+    possible fixes to improve run metrics
+    """
+
     recommendations = []
     gap = run.training_accuracy - run.validation_accuracy
     if gap > SERIOUS_GAP:
@@ -118,6 +153,9 @@ def get_recommendations(run):
 
 @dataclass
 class Model:
+    """
+    A blueprint for one experiment run wiht eigh fields, validated automatically
+    """
     model_name: str
     training_accuracy: float
     training_loss: float
@@ -128,6 +166,9 @@ class Model:
     learning_rate: float
 
     def __post_init__(self):
+        """
+        Validates each field when a run is created and gives ValueError if the run is invalid
+        """
         #Model name check
         if not isinstance(self.model_name,str) or not self.model_name.strip():
             raise ValueError("Enter a valid model name")
@@ -161,6 +202,10 @@ class Model:
             raise ValueError("Please enter a valid learning rate")
 
 class ModelManager:
+    """
+    All the runs are stored in a dictionary with a unique ID and have every operation
+    associated with them
+    """
     def __init__(self):
         self.models = {}
         self.next_id = 1
