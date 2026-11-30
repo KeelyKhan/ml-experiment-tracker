@@ -1,6 +1,6 @@
 # ML Experiment Tracker
 
-![tests](https://github.com/KeelyKhan/ml-experiment-tracker/actions/workflows/tests.yml/badge.svg)
+[![tests](https://github.com/KeelyKhan/ml-experiment-tracker/actions/workflows/test.yml/badge.svg)](https://github.com/KeelyKhan/ml-experiment-tracker/actions/workflows/test.yml)
 
 A Python application for recording, comparing and analysing machine learning experiment runs. It has two front ends that share the same core logic:
 
